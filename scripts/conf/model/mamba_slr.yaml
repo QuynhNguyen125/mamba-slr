@@ -1,0 +1,16 @@
+model_name: MambaSLR
+model_args:
+  # Architecture (matched to postnorm_transformer teacher)
+  embedding_dim: 128
+  n_blocks: 10
+  head_dim: 64
+  n_heads: 8
+  ffn_expand_ratio: 4.0
+  ffn_dropout_ratio: 0.25
+  max_stochastic_depth_rate: 0.25
+  use_bias: false
+
+  # Mamba-specific (temporal SSM)
+  d_state: 64       # SSM state dimension
+  d_conv: 4         # depthwise conv kernel size
+  mamba_expand: 2   # inner expansion factor (d_inner = embedding_dim * mamba_expand)

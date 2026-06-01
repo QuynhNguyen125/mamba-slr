@@ -1,3 +1,4 @@
+import math
 import random
 
 import numpy as np
@@ -9,7 +10,29 @@ import lightning as L
 from lightning.pytorch.callbacks import ModelCheckpoint
 from lightning.pytorch.loggers import WandbLogger, TensorBoardLogger
 from lightning.pytorch import seed_everything
-from pl_bolts.optimizers.lr_scheduler import LinearWarmupCosineAnnealingLR
+
+class LinearWarmupCosineAnnealingLR(torch.optim.lr_scheduler.LRScheduler):
+    def __init__(self, optimizer, warmup_epochs, max_epochs, warmup_start_lr=1e-8, eta_min=1e-8, last_epoch=-1):
+        self.warmup_epochs = warmup_epochs
+        self.max_epochs = max_epochs
+        self.warmup_start_lr = warmup_start_lr
+        self.eta_min = eta_min
+        super().__init__(optimizer, last_epoch)
+
+    def get_lr(self):
+        if self.last_epoch == 0:
+            return [self.warmup_start_lr] * len(self.base_lrs)
+        if self.last_epoch < self.warmup_epochs:
+            return [
+                g["lr"] + (base - self.warmup_start_lr) / (self.warmup_epochs - 1)
+                for base, g in zip(self.base_lrs, self.optimizer.param_groups)
+            ]
+        progress = (self.last_epoch - self.warmup_epochs) / max(1, self.max_epochs - self.warmup_epochs)
+        return [
+            self.eta_min + (base - self.eta_min) * (1 + math.cos(math.pi * progress)) / 2
+            for base in self.base_lrs
+        ]
+
 import hydra
 from omegaconf import DictConfig, OmegaConf
 from dotenv import load_dotenv

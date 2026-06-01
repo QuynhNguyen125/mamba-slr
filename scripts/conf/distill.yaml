@@ -1,0 +1,77 @@
+# ============================================================
+#  MOHWALK Distillation Config
+#  Teacher: SpatialTemporalTransformerWithClassToken (skeleton-slr-transformer)
+#  Student: MambaSLR
+# ============================================================
+
+defaults:
+  - _self_
+  - data: wlasl100          # swap to wlasl300, ksl0, jsl0, etc.
+  - model: mamba_slr        # student architecture
+
+# ── Distillation settings ───────────────────────────────────
+distill:
+  # Which MOHWALK stage to run: 1, 2, or 3
+  # Run them sequentially:  stage 1 → stage 2 → stage 3
+  stage: 3
+
+  # Path to pre-trained teacher checkpoint (.ckpt produced by train.py)
+  teacher_ckpt: ""          # REQUIRED — set on the command-line or here
+
+  # Optional: initialise student from a previous distillation stage ckpt
+  student_ckpt: ""          # leave "" for random init (or set to stage-1/2 best.ckpt)
+
+  # Teacher architecture — must match the checkpoint exactly
+  teacher_model_name: SpatialTemporalTransformerWithClassToken
+  teacher_model_args:
+    embedding_dim: 128
+    n_blocks: 10
+    head_dim: 64
+    n_heads: 8
+    norm_type: batchnorm
+    ffn_expand_ratio: 4.0
+    ffn_dropout_ratio: 0.25
+    max_stochastic_depth_rate: 0.25
+    use_bias: false
+
+  # Stage 3 loss weights
+  temperature: 4.0          # KL-divergence temperature
+  alpha: 0.5                # KL-divergence weight   (0 = pure CE, 1 = pure KL)
+  beta:  0.3                # hidden-state MSE weight
+
+# ── Training ────────────────────────────────────────────────
+epochs: 300
+batch_size: 16
+label_smooting: 0.05        # only used in stage-3 CE term
+accum_iter: 16
+gradient_clip: 10.0
+
+optim_type: adamw
+optim_args:
+  lr: 5.0e-4
+  weight_decay: 0.01
+  betas: [0.9, 0.999]
+  eps: 1.0e-8
+
+scheduler_type: cosine
+scheduler_args:
+  min_lr: 1.0e-5
+  warmup_epoch: 10
+  warmup_lr_init: 1.0e-5
+
+# Stage-1 uses a higher LR (only tiny Mamba weights are updated)
+stage1_lr: 1.0e-3
+
+seed: 42
+num_workers: 8
+pin_memory: true
+topk: [1, 5, 10]
+
+wandb:
+  enabled: false
+  project: distill-mamba-slr
+  name: null
+  group: stage${distill.stage}_${now:%Y-%m-%d_%H-%M-%S}
+  save_dir: ${hydra:runtime.output_dir}
+  tags: []
+  reinit: true
